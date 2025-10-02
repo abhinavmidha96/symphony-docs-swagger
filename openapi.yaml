@@ -1,0 +1,1510 @@
+openapi: 3.1.0
+info:
+  title: Symphony API
+  description: |-
+    Public API for Symphony. Allows management of recipes, ingredients, meal baskets, and discovery.
+    Authentication is required for all endpoints via an API Key.
+  version: 2.0.0
+servers:
+  - url: https://symphony.fr/api/v2
+    description: Production Server
+  - url: https://next.symphony.fr/api/v2
+    description: Staging Server
+  - url: https://localhost:3000/api/v2
+    description: Local Development Server
+
+security:
+  - ApiKeyAuth: []
+paths:
+  /ingredients:
+    get:
+      operationId: listIngredients
+      summary: List all ingredients
+      description: Returns a list of all ingredients
+      tags:
+        - Ingredients
+      parameters:
+        - $ref: '#/components/parameters/LanguageParameter'
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiSuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Ingredient'
+        '401':
+          $ref: '#/components/responses/UnauthorizedResponse'
+        default:
+          description: Unexpected error
+  /recipes/{recipeId}:
+    get:
+      operationId: getRecipeById
+      summary: Retrieve a recipe by ID
+      description: Returns a recipe with its details
+      tags:
+        - Recipes
+      parameters:
+        - $ref: '#/components/parameters/RecipeIdParameter'
+        - $ref: '#/components/parameters/LanguageParameter'
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiSuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Recipe'
+        '401':
+          $ref: '#/components/responses/UnauthorizedResponse'
+        '404':
+          $ref: '#/components/responses/RecipeNotFoundResponse'
+        default:
+          description: Unexpected error
+  /recipes:
+    post:
+      operationId: createRecipe
+      summary: Create or update recipe
+      description: |
+        Creates or update a recipe
+
+        **Special Cases:**
+        - To create a new recipe from scratch:
+          - Provide `ingredientQuantities` (will be normalized if `normalizeQuantity=true`), you can optionally provide a `title`
+        - To only change title:
+          - Provide `parent` WITHOUT `ingredientQuantities` and with `title`
+        - To update a recipe:
+         - Provide a `parent` and `ingredientQuantities`
+      tags:
+        - Recipes
+      parameters:
+        - name: lang
+          in: query
+          description: The language of the recipe title
+          schema:
+            type: string
+            enum: [en, fr]
+            default: fr
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewRecipe'
+            examples:
+              CreateFromScratch:
+                summary: Create completely new recipe
+                value:
+                  title: 'My new recipe'
+                  ingredientQuantities: [0.4, 0, 0.1, 0.2]
+                  normalizeQuantity: true
+              UpdateRecipe:
+                summary: Update existing recipe
+                value:
+                  parent: 'existing_recipe_id'
+                  ingredientQuantities: [0.4, 0, 0.2, 0.1, 0.3]
+                  title: 'Updated Recipe Name'
+                  normalizeQuantity: false
+              ChangeTitleOnly:
+                summary: Change only recipe title
+                value:
+                  parent: 'existing_recipe_id'
+                  title: 'New Improved Recipe Name'
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiSuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Recipe'
+              examples:
+                SuccessWithTitleProvided:
+                  summary: Recipe created/updated with a specific title in the response
+                  description: Example response when the request included a 'title' or updated an existing one.
+                  value:
+                    success: true
+                    data:
+                      id: '680d7c6b9cf8f230043bafa7' # Example ID
+                      ingredientQuantities: [0.4, 0, 0.2, 0.1, 0.3]
+                      nutritionalValuesPer100g:
+                        price: 1.0772
+                        energy: 51.6
+                        ages: 95.00000000000001
+                        water: 74.78362207924145
+                        fiber: 4.07
+                        protein: 4.288
+                        lipid: 0.28400000000000003
+                        saturated-fat: 0.0736
+                        monounsaturated-fat: 0.037604678362573106
+                        polyunsaturated-fat: 0.13247251461988305
+                        CBD: 0
+                        glutamic-acid: 0.5551697194639931
+                        ash: 10.428377920758551
+                        potassium: 0.21360656959024724
+                        magnesium: 0.018707958008804607
+                        iron: 0.0014069861158144262
+                        alcohol: 0
+                        sodium: 3.9024866141732284
+                        availableCarb: 5.885999999999999
+                        carbohydrate: 9.956
+                        sugar: 1.074
+                        fodmap: 1.269840579710145
+                        sucrose: 1.5615945986126674
+                        glucose: 0
+                        fructose: 0
+                        lactose: 0
+                        maltose: 0
+                        galactose: 0
+                        'vitamin-A': 7.579546224178801 # Quoted due to hyphen
+                        'vitamin-C': 0.026241164917033526 # Quoted due to hyphen
+                        'vitamin-D': 0 # Quoted due to hyphen
+                        'vitamin-B6': 0.00015704490348797832 # Quoted due to hyphen
+                        'vitamin-B12': 0 # Quoted due to hyphen
+                        sourness: 0
+                        veganness: 100
+                        'PUFA_18-2_n-6': 0.07638362573099416 # Quoted due to special chars
+                        'PUFA_18-3_n-6': 0.055615204678362576 # Quoted due to special chars
+                        'PUFA_18-4_n-6': 0 # Quoted due to special chars
+                        'PUFA_20-4_n-6': 0 # Quoted due to special chars
+                        'omega-6': 0.15825513037588892 # Quoted due to hyphen
+                        'PUFA_20-5_n-3': 0 # Quoted due to special chars
+                        'PUFA_22-5_n-3': 0 # Quoted due to special chars
+                        'PUFA_22-6_n-3': 0 # Quoted due to special chars
+                        'omega-3': 0 # Quoted due to hyphen
+                        cholesterol: 0
+                        glutenness: 0
+                      title: 'New Improved Recipe Name'
+                    errors: []
+                    meta: { __response_format: 'standard' }
+
+                SuccessWithoutTitleProvided:
+                  summary: Recipe created without a title
+                  description: Example response when the request did not include a 'title' and the API does not return a default title in the field.
+                  value:
+                    success: true
+                    data:
+                      id: '680d7c999abcdef123456789' # Different example ID
+                      ingredientQuantities: [0.5, 0.5]
+                      # NOTE: nutritionalValuesPer100g is included here based on your sample,
+                      # but it's NOT currently defined in your Recipe schema. Consider adding it.
+                      nutritionalValuesPer100g:
+                        price: 0.8500 # Example different values
+                        energy: 45.0
+                        ages: 80.0
+                        water: 78.0
+                        fiber: 3.5
+                        protein: 3.8
+                        lipid: 0.20
+                        saturated-fat: 0.05
+                        monounsaturated-fat: 0.03
+                        polyunsaturated-fat: 0.10
+                        CBD: 0
+                        glutamic-acid: 0.4
+                        ash: 9.0
+                        potassium: 0.18
+                        magnesium: 0.015
+                        iron: 0.0012
+                        alcohol: 0
+                        sodium: 3.5
+                        availableCarb: 5.0
+                        carbohydrate: 8.5
+                        sugar: 0.8
+                        fodmap: 1.1
+                        sucrose: 1.2
+                        glucose: 0
+                        fructose: 0
+                        lactose: 0
+                        maltose: 0
+                        galactose: 0
+                        'vitamin-A': 6.0
+                        'vitamin-C': 0.020
+                        'vitamin-D': 0
+                        'vitamin-B6': 0.00012
+                        'vitamin-B12': 0
+                        sourness: 0
+                        veganness: 100
+                        'PUFA_18-2_n-6': 0.06
+                        'PUFA_18-3_n-6': 0.04
+                        'PUFA_18-4_n-6': 0
+                        'PUFA_20-4_n-6': 0
+                        'omega-6': 0.12
+                        'PUFA_20-5_n-3': 0
+                        'PUFA_22-5_n-3': 0
+                        'PUFA_22-6_n-3': 0
+                        'omega-3': 0
+                        cholesterol: 0
+                        glutenness: 0
+                    errors: []
+                    meta: { __response_format: 'standard' }
+        '400':
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+              examples:
+                MissingParentOrQuantities:
+                  summary: Missing both parent and quantities
+                  value:
+                    success: false
+                    errors:
+                      - message: "'ingredientQuantities' is required when no parent is provided." # Or "'title' or 'quantities' is required." depending on exact logic flow.
+                        error_code: 400
+                    meta: { __response_format: 'standard' }
+                InvalidQuantitiesType:
+                  summary: Quantities is not an array
+                  value:
+                    success: false
+                    errors:
+                      - message: "'ingredientQuantities' must be an array of finite positive numbers."
+                        error_code: 400
+                    meta: { __response_format: 'standard' }
+                InvalidParentIdFormat:
+                  summary: Parent ID is not a valid format (e.g., ObjectId)
+                  value:
+                    success: false
+                    errors:
+                      - message: "'parent' must be a valid id of the parent recipe."
+                        error_code: 400
+                    meta: { __response_format: 'standard' }
+                ParentNotFound:
+                  summary: Parent ID is valid format but recipe doesn't exist
+                  value:
+                    success: false
+                    errors:
+                      - message: "No recipe exists for the provided parent recipe id '624cb1c2b2aca7259d0b0a2f'" # Message includes the ID
+                        error_code: 400
+                    meta: { __response_format: 'standard' }
+        '401':
+          $ref: '#/components/responses/UnauthorizedResponse'
+        default:
+          description: Unexpected error
+
+  /recipes/discover:
+    get:
+      operationId: discoverRecipes
+      summary: Discover new recipes
+      description: |
+        Allows you to find new recipes based on various criteria using cursor-based pagination.
+        Provide both `lastCursorId` and `lastCursorScore` from the previous page's `pagination` info to fetch the next set of results.
+      tags:
+        - Recipes
+      parameters:
+        - name: category
+          in: query
+          required: false
+          description: Filter recipes by category.
+          schema:
+            type: string
+            default: 'all'
+            example: 'vegetarian'
+        - name: sortBy
+          in: query
+          required: false
+          description: Determines the discovery algorithm used. Options are 'most-popular' (default, based on overall popularity), 'trending' (recipes gaining popularity), or 'recent' (newest recipes first).
+          schema:
+            type: string
+            enum: [most-popular, trending, recent]
+            default: most-popular
+            example: most-popular
+        - name: lastCursorId
+          in: query
+          required: false
+          description: The ID of the last recipe retrieved from the previous page (obtained from 'pagination.lastCursorId'). Omit for the first page.
+          schema:
+            type: string
+        - name: lastCursorScore
+          in: query
+          required: false
+          description: The score of the last recipe retrieved from the previous page (obtained from 'pagination.lastCursorScore'). Omit for the first page.
+          schema:
+            type: number
+            format: float
+        - name: timescale
+          in: query
+          required: false
+          description: Time window in days for considering recipe relevance or recency. Must be a positive integer.
+          schema:
+            type: integer
+            default: 30
+            minimum: 1
+            example: 7
+        - name: limit
+          in: query
+          required: false
+          description: Maximum number of recipes to return per page.
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 100
+            example: 20
+        - $ref: '#/components/parameters/LanguageParameter'
+      responses:
+        '200':
+          description: Successfully operation
+          content:
+            application/json:
+              schema:
+                allOf: # Combine base success response with the specific data structure
+                  - $ref: '#/components/schemas/ApiSuccessResponse'
+                  - type: object
+                    properties:
+                      data: # Override the generic 'data' with our specific payload
+                        $ref: '#/components/schemas/DiscoverRecipesResponseData' # Use the new schema
+              examples: # <-- Added examples for the 200 response
+                FirstPage:
+                  summary: Example response for the first page of results
+                  value:
+                    success: true
+                    data:
+                      recipes:
+                        - id: 'recipe_abc'
+                          title: 'Spicy Tofu Stir-Fry'
+                          ingredientQuantities: [0.4, 0.3, 0.1, 0.2]
+                        - id: 'recipe_def'
+                          title: 'Lentil Shepherd Pie'
+                          ingredientQuantities: [0.5, 0.2, 0.2, 0.1]
+                        # ... more recipes up to limit
+                      pagination:
+                        hasNextPage: true
+                        lastCursorId: 'some_recipe_id' # ID of the last recipe in this batch
+                        lastCursorScore: 0.82 # Score of the last recipe in this batch
+                    errors: []
+                    meta: { __response_format: 'standard' }
+                NextPage:
+                  summary: Example response for a subsequent page
+                  value:
+                    success: true
+                    data:
+                      recipes:
+                        - id: 'some_recipe_id'
+                          title: 'Creamy Tomato Pasta'
+                          ingredientQuantities: [0.6, 0.1, 0.3]
+                        # ... more recipes ...
+                      pagination:
+                        hasNextPage: true
+                        lastCursorId: 'some_recipe_id'
+                        lastCursorScore: 0.75
+                    errors: []
+                    meta: { __response_format: 'standard' }
+                LastPage:
+                  summary: Example response for the last page of results
+                  value:
+                    success: true
+                    data:
+                      recipes:
+                        - id: 'some_recipe_id'
+                          title: 'Final Recipe Found'
+                          ingredientQuantities: [0.9, 0.1]
+                      pagination:
+                        hasNextPage: false
+                    errors: []
+                    meta: { __response_format: 'standard' }
+                NoResults:
+                  summary: Example response when no recipes match the criteria
+                  value:
+                    success: true
+                    data:
+                      recipes: []
+                      pagination:
+                        hasNextPage: false
+                    errors: []
+                    meta: { __response_format: 'standard' }
+        '400':
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+              examples:
+                InvalidLimit:
+                  summary: Limit parameter is outside the allowed range
+                  value:
+                    success: false
+                    errors:
+                      - message: 'Limit must be between 1 and 100.'
+                        error_code: 400
+                    meta: { __response_format: 'standard' }
+                InvalidTimescale:
+                  summary: Timescale parameter is not a positive integer
+                  value:
+                    success: false
+                    errors:
+                      - message: 'Timescale must be a positive integer.'
+                        error_code: 400
+                    meta: { __response_format: 'standard' }
+                InvalidCursorScore:
+                  summary: LastCursorScore is not a valid number
+                  value:
+                    success: false
+                    errors:
+                      - message: 'lastCursorScore must be a number.'
+                        error_code: 400
+                    meta: { __response_format: 'standard' }
+        '401':
+          $ref: '#/components/responses/UnauthorizedResponse'
+        default:
+          description: Unexpected error
+  /users/{userId}/meals/upcoming-basket:
+    get:
+      operationId: getUpcomingBasket
+      summary: Retrieve the upcoming basket
+      description: Returns the upcoming basket for a user
+      tags:
+        - Users
+      parameters:
+        - $ref: '#/components/parameters/UserIdParameter'
+        - $ref: '#/components/parameters/LanguageParameter'
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiSuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Meal'
+        '401':
+          $ref: '#/components/responses/UnauthorizedResponse'
+        '404':
+          $ref: '#/components/responses/UserNotFoundResponse'
+        default:
+          description: Unexpected error
+    post:
+      operationId: addMealsToUpcomingBasket
+      summary: Add one or more meals to the upcoming basket
+      description: |
+        Adds one or more meals based on recipe IDs (optionally with specific quantities) to the upcoming basket.
+        Returns the details of the meals, including any non-critical warnings (e.g., low popularity, inclusion of CBD).
+        Critical issues (Out of stock ingredients) and invalid recipes will result in an error response.
+      tags:
+        - Users
+      parameters:
+        - $ref: '#/components/parameters/UserIdParameter'
+      requestBody:
+        required: true
+        description: An array of meals to add to the basket.
+        content:
+          application/json:
+            schema:
+              type: array # Request body is an ARRAY of NewMeal objects
+              items:
+                $ref: '#/components/schemas/NewMeal'
+              minItems: 1 # Must add at least one meal
+              description: Array containing details of the meals to add.
+            examples: # Examples for the request body
+              AddSingleMeal:
+                summary: Add a single meal(using default quantity)
+                value:
+                  - recipeId: '5c114ebb851ebc23613a1819'
+              AddMultipleMeals:
+                summary: Add two meals, one with quantity
+                value:
+                  - recipeId: '6177ed3352d4b68a335bd11c'
+                  - recipeId: '5c114ebb851ebc23613a1819'
+                    quantity: 400
+      responses:
+        '200':
+          description: Meals successfully added, potentially with warnings.
+          content:
+            application/json:
+              schema:
+                allOf: # Combines standard success wrapper with specific data structure
+                  - $ref: '#/components/schemas/ApiSuccessResponse'
+                  - type: object
+                    properties:
+                      data: # Override the generic 'data'
+                        type: array # The data field contains an ARRAY...
+                        items:
+                          $ref: '#/components/schemas/AddedMealWithWarnings' # ...of these objects
+              examples:
+                SuccessWithWarnings:
+                  summary: Meals added, one has warnings
+                  value:
+                    success: true
+                    data:
+                      - id: 'some_meal_id'
+                        title: 'Recipe Title'
+                        ingredientQuantities: [0.6, 0.2, 0.2]
+                        quantity: 500
+                        mealCount: 1
+                        warnings:
+                          - name: 'lowPopularity'
+                            message: 'This recipe is not rated highly by our popularity metrics'
+                      - id: 'some_meal_id'
+                        title: 'Recipe Title'
+                        ingredientQuantities: [0.3, 0.7]
+                        quantity: 400
+                        mealCount: 1
+                        warnings: [] # No warnings for this meal
+                    errors: []
+                    meta: { __response_format: 'standard' }
+                SuccessNoWarnings:
+                  summary: Meal added, no warnings generated
+                  value:
+                    success: true
+                    data:
+                      - id: 'some_meal_id'
+                        title: 'Recipe Title'
+                        ingredientQuantities: [0.5, 0.5]
+                        quantity: 450
+                        mealCount: 1
+                        warnings: []
+                    errors: []
+                    meta: { __response_format: 'standard' }
+
+        '400': # Bad Request for validation or critical issues
+          # Add specific examples if needed, referencing the base schema
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+              examples:
+                InvalidPayloadType:
+                  summary: Request body is not an array
+                  value:
+                    success: false
+                    errors:
+                      - message: 'Request body must be an array of meals to add.'
+                        error_code: 400
+                    meta: { __response_format: 'standard' }
+                InvalidMealItem:
+                  summary: An item in the request array is invalid
+                  value:
+                    success: false
+                    errors:
+                      - message: 'invalid_recipe_id is not a valid id'
+                        error_code: 400
+                    meta: { __response_format: 'standard' }
+                RecipeNotFound:
+                  summary: A specified recipe recipeId does not exist
+                  value:
+                    success: false
+                    errors:
+                      - message: 'No recipe found with invalid_recipe_id.'
+                        error_code: 400
+                    meta: { __response_format: 'standard' }
+
+        '401':
+          $ref: '#/components/responses/UnauthorizedResponse'
+        '403':
+          $ref: '#/components/responses/ForbiddenResponse'
+        '404':
+          $ref: '#/components/responses/UserNotFoundResponse' # Make sure this is defined if not already
+        default:
+          description: Unexpected error
+
+    delete:
+      operationId: removeMealsFromUpcomingBasket
+      summary: Remove meals from upcoming basket
+      description: |
+        Removes one or more meals from a user's upcoming basket.
+        Provide an array of meal IDs in the request body.
+        Returns a 400 error if any of the provided meal IDs are invalid or not found in the basket.
+      tags:
+        - Users
+      parameters:
+        - $ref: '#/components/parameters/UserIdParameter'
+      requestBody:
+        required: true
+        description: An array containing the unique IDs of the meals to be removed from the upcoming basket.
+        content:
+          application/json:
+            schema:
+              type: array
+              description: Array of meal instance IDs to remove.
+              items:
+                type: string
+                description: The unique identifier of a meal instance within the basket.
+                example: 'some_meal_id'
+              minItems: 1 # Should provide at least one ID to delete
+            examples:
+              RemoveMultiple:
+                summary: Remove a meal from the basket
+                value:
+                  - 'some_meal_id_1'
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                allOf: # Use the standard success wrapper...
+                  - $ref: '#/components/schemas/ApiSuccessResponse'
+                  - type: object # ...but override the 'data' field
+                    properties:
+                      data:
+                        type: string
+                        example: 'Successfully deleted meals' # Simple success string as requested
+
+        '400': # Added Bad Request for invalid input
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+              examples:
+                RecipeNotFound:
+                  summary: A specified recipe recipeId does not exist
+                  value:
+                    success: false
+                    errors:
+                      - message: 'No recipe found with invalid_recipe_id.'
+                        error_code: 400
+                    meta: { __response_format: 'standard' }
+        '401':
+          $ref: '#/components/responses/UnauthorizedResponse'
+        '403':
+          $ref: '#/components/responses/ForbiddenResponse'
+
+        '404': # Added Not Found response specifically for the User
+          $ref: '#/components/responses/UserNotFoundResponse'
+
+        default:
+          description: Unexpected error
+  /users/{userId}/meals/history:
+    get:
+      operationId: getMealHistory
+      summary: Retrieve meals history
+      description: Returns the user's paginated meal history using cursor-based pagination. Provide `lastCursorId` from the previous page's `pagination` info to fetch the next set.
+      tags:
+        - Users
+      parameters:
+        - $ref: '#/components/parameters/UserIdParameter'
+        - $ref: '#/components/parameters/LanguageParameter'
+        - name: lastCursorId
+          in: query
+          required: false
+          description: The ID of the last meal retrieved from the previous page (obtained from 'pagination.lastCursorId'). Omit for the first page.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          description: Maximum number of meal history entries to return per page.
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 100
+            example: 20
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiSuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/MealHistoryResponseData'
+              examples:
+                FirstPage:
+                  summary: Example response for the first page of results
+                  value:
+                    success: true
+                    data:
+                      meals:
+                        - id: 'recipe_abc'
+                          title: 'Spicy Tofu Stir-Fry'
+                          ingredientQuantities: [0.4, 0.3, 0.1, 0.2]
+                        - id: 'recipe_def'
+                          title: 'Lentil Shepherd Pie'
+                          ingredientQuantities: [0.5, 0.2, 0.2, 0.1]
+                      pagination:
+                        hasNextPage: true
+                        lastCursorId: 'some_meal_id' # ID of the last recipe in this batch
+                    errors: []
+                    meta: { __response_format: 'standard' }
+                NextPage:
+                  summary: Example response for a subsequent page
+                  value:
+                    success: true
+                    data:
+                      recipes:
+                        - id: 'some_meal_id'
+                          title: 'Creamy Tomato Pasta'
+                          ingredientQuantities: [0.6, 0.1, 0.3]
+                        # ... more recipes ...
+                      pagination:
+                        hasNextPage: true
+                        lastCursorId: 'some_meal_id'
+                    errors: []
+                    meta: { __response_format: 'standard' }
+                LastPage:
+                  summary: Example response for the last page of results
+                  value:
+                    success: true
+                    data:
+                      recipes:
+                        - id: 'some_meal_id'
+                          title: 'Final meal Found'
+                          ingredientQuantities: [0.9, 0.1]
+                      pagination:
+                        hasNextPage: false
+                    errors: []
+                    meta: { __response_format: 'standard' }
+                NoResults:
+                  summary: Example response when there are no meals to show
+                  value:
+                    success: true
+                    data:
+                      recipes: []
+                      pagination:
+                        hasNextPage: false
+                    errors: []
+                    meta: { __response_format: 'standard' }
+        '400':
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+              examples:
+                InvalidLimit:
+                  summary: Limit parameter is outside the allowed range
+                  value:
+                    success: false
+                    errors:
+                      - message: 'Limit must be between 1 and 100.'
+                        error_code: 400
+                    meta: { __response_format: 'standard' }
+                InvalidLimitType:
+                  summary: Limit parameter is not a valid number
+                  value:
+                    success: false
+                    errors:
+                      - message: 'Limit must be an number.'
+                        error_code: 400
+                    meta: { __response_format: 'standard' }
+
+        '401':
+          $ref: '#/components/responses/UnauthorizedResponse'
+
+        '404': # Added Not Found response specifically for the User
+          $ref: '#/components/responses/UserNotFoundResponse'
+
+        default:
+          description: Unexpected error
+  /users/{userId}/baskets:
+    get:
+      operationId: getBaskets
+      summary: Retrieve baskets
+      description: Returns all the baskets for a user
+      tags:
+        - Users
+      parameters:
+        - $ref: '#/components/parameters/UserIdParameter'
+        - $ref: '#/components/parameters/LanguageParameter'
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiSuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Basket'
+        '401':
+          $ref: '#/components/responses/UnauthorizedResponse'
+        '403':
+          $ref: '#/components/responses/ForbiddenResponse'
+        '404':
+          $ref: '#/components/responses/UserNotFoundResponse'
+
+        default:
+          description: Unexpected error
+
+components:
+  parameters:
+    UserIdParameter:
+      name: userId
+      in: path
+      required: true
+      description: |
+        The ID of the user.
+        Can be a user ID
+        or the literal string '@me' to refer to the currently authenticated user making the request.
+      schema:
+        type: string
+        description: A user identifier.
+        example: '@me'
+    LanguageParameter:
+      name: lang
+      in: query
+      description: The language for localized response fields
+      schema:
+        type: string
+        enum: [en, fr]
+        default: fr
+    RecipeIdParameter:
+      name: recipeId
+      in: path
+      required: true
+      description: The unique identifier of the recipe.
+      schema:
+        type: string
+        example: 646907bc3eb8aa41eb5410cb
+  responses:
+    ForbiddenResponse:
+      description: Access denied
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ApiErrorResponse'
+              - type: object
+                properties:
+                  errors:
+                    type: array
+                    items:
+                      type: object # Inlined schema
+                      properties:
+                        message:
+                          type: string
+                          example: 'Not allowed'
+                        error_code:
+                          type: integer
+                          const: 403
+                          example: 403
+                      required: [message, error_code]
+    UnauthorizedResponse:
+      description: No authorization
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ApiErrorResponse'
+              - type: object
+                properties:
+                  errors:
+                    type: array
+                    items:
+                      type: object # Inlined schema
+                      properties:
+                        message:
+                          type: string
+                          example: 'Unauthorized'
+                        error_code:
+                          type: integer
+                          const: 401
+                          example: 401
+                      required: [message, error_code]
+    RecipeNotFoundResponse:
+      description: Recipe not found
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ApiErrorResponse'
+              - type: object
+                properties:
+                  errors:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        message:
+                          type: string
+                          example: 'No recipe found with id 63485116b0ff720c5cb04bea'
+                        error_code:
+                          const: 404
+    UserNotFoundResponse:
+      description: User not found
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ApiErrorResponse'
+              - type: object
+                properties:
+                  errors:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        message:
+                          type: string
+                          example: 'User account does not exist'
+                        error_code:
+                          const: 404
+
+    # Reusable 400 Response
+    BadRequestResponse:
+      description: Invalid request
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ApiErrorResponse'
+              - type: object
+                properties:
+                  errors:
+                    type: array
+                    items:
+                      type: object # Inlined schema
+                      properties:
+                        message:
+                          type: string
+                          example: 'Invalid parameters'
+                        error_code:
+                          type: integer
+                          const: 400
+                      required: [message, error_code]
+  schemas:
+    Error:
+      type: object
+      properties:
+        message:
+          type: string
+        error_code:
+          type: integer
+          format: int32
+    CursorPaginationInfo:
+      type: object
+      description: Information for cursor-based pagination.
+      properties:
+        hasNextPage:
+          type: boolean
+          description: Indicates if there are more results available after the current page.
+          example: true
+        lastCursorId:
+          type: string
+          description: The ID of the last recipe on the current page. Use this value in the 'lastCursorId' query parameter to fetch the next page. Only present if hasNextPage is true.
+          example: '63485116b0ff720c5cb04bf0'
+        lastCursorScore:
+          type: number
+          format: float
+          description: The score of the last recipe on the current page. Use this value in the 'lastCursorScore' query parameter for the next page, if required by the sorting logic. Only present if hasNextPage is true and it is relevant to the endpoint's sorting/filtering.
+          example: 0.78
+      required:
+        - hasNextPage
+
+    DiscoverRecipesResponseData:
+      type: object
+      properties:
+        recipes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Recipe'
+        pagination:
+          $ref: '#/components/schemas/CursorPaginationInfo'
+      required:
+        - recipes
+        - pagination
+    MealHistoryResponseData:
+      type: object
+      properties:
+        meals:
+          type: array
+          items:
+            $ref: '#/components/schemas/Meal'
+        pagination:
+          $ref: '#/components/schemas/CursorPaginationInfo'
+      required:
+        - meals
+        - pagination
+
+    ApiSuccessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          const: true
+        # data:
+        #   type: {}
+        #   description: Response payload (type varies by endpoint)
+        errors:
+          type: array
+          example: []
+        meta:
+          type: object
+          properties:
+            __response_format:
+              type: string
+              example: 'standard'
+      required:
+        - success
+        - errors
+        - meta
+
+    ApiErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+          const: false
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/Error'
+        meta:
+          type: object
+          properties:
+            __response_format:
+              type: string
+              example: 'standard'
+    Basket:
+      type: object
+      properties:
+        id:
+          type: string
+        estimatedFulfillmentAt:
+          type: string
+          format: date-time
+        fulfilledAt:
+          type: string
+          format: date-time
+        meals:
+          type: array
+          items:
+            $ref: '#/components/schemas/Meal'
+        totalPrice:
+          type: number
+          format: float
+          example: 25.99
+    Recipe:
+      type: object
+      properties:
+        id:
+          type: string
+          example: '63485116b0ff720c5cb04bea'
+        title:
+          type: string
+          example: 'My recipe title'
+        ingredientQuantities:
+          type: array
+          example: [0, 0.2, 0, 0.3, 0.1, 0.4]
+          items:
+            type: number
+            format: float
+          description: 'Quantities of ingredients in the recipe.'
+        image:
+          type: string
+          format: uri
+          description: URL of the ingredient's image
+          example: 'https://d1fy9tcev7dsal.cloudfront.net/opt_uploads/recipes/s512_bCSgz5HDkIf-qbRarw52I.webp'
+        averageRating:
+          type: number
+          format: float
+          example: 4.5
+        numberOfRatings:
+          type: integer
+          example: 87
+        numberOfOrders:
+          type: integer
+          example: 150
+        numberOfComments:
+          type: integer
+          example: 5
+        nutritionalValuesPer100g:
+          $ref: '#/components/schemas/NutritionalValues'
+    NewRecipe:
+      type: object
+      properties:
+        title:
+          type: string
+          description: The name/title of the new recipe (required for all requests)
+          example: 'My new recipe'
+          minLength: 1
+        ingredientQuantities:
+          type: array
+          description: |
+            Array of quantity values (required when creating new recipe).
+            Will be normalized to sum to 1.0 if normalizeQuantity=true.
+          items:
+            type: number
+            format: float
+            minimum: 0
+          example: [0, 0.2, 0, 0.4, 0.1, 0.3]
+        parent:
+          type: string
+          description: |
+            ID of existing recipe to copy from (alternative to quantities).
+            When provided, only the title can be modified.
+          example: '63485116b0ff720c5cb04bea'
+        normalizeQuantity:
+          type: boolean
+          description: |
+            Automatically normalizes quantities to sum to 1.0 (default: true).
+            Ignored when using parent recipe.
+          example: true
+          default: true
+    Meal:
+      type: object
+      description: A meal extends a recipe with additional meal-specific properties
+      allOf:
+        - $ref: '#/components/schemas/Recipe' # Inherits all Recipe properties
+        - type: object
+          properties:
+            quantity:
+              type: integer
+              description: Quantity of this meal in grams
+              example: 500
+            mealCount:
+              type: integer
+              description: Number of individual meal portions this represents
+              example: 2
+            fulfilledAt:
+              type: string
+              format: date-time
+              description: Timestamp when meal was physically transferred to customer
+              example: '2025-05-15T14:30:00Z'
+              nullable: true
+            orderedAt:
+              type: string
+              format: date-time
+              description: Timestamp when meal was ordered by customer
+              example: '2025-05-12T19:22:00Z'
+            visualId:
+              type: object
+              description: Visual identification markers for the meal
+              properties:
+                animal:
+                  type: string
+                  description: Animal symbol representing this meal
+                  example: 'abeille'
+                color:
+                  type: string
+                  description: Primary color identifier in hex format
+                  example: '#FF7EC0'
+    Warning:
+      type: object
+      properties:
+        name:
+          type: string
+          description: An identifier for the warning type.
+          enum:
+            - outOfStock
+            - lowPopularity
+            - quantityUpdated
+            - containsCBD
+            - highSalt
+            - lowSalt
+            - ingredientQuantityTooHigh
+          example: 'outOfStock'
+        message:
+          type: string
+          description: A message describing the warning.
+          example: 'The following ingredients are out of stock: Spinach, Feta Cheese'
+      required:
+        - name
+        - message
+
+    AddedMealWithWarnings: # New schema for a meal returned in the POST response
+      type: object
+      description: Represents a meal added to the basket, including any associated warnings.
+      allOf: # Inherits all properties from Meal
+        - $ref: '#/components/schemas/Meal'
+        - type: object
+          properties:
+            warnings:
+              type: array
+              description: A list of non-critical warnings associated with this added meal. Critical issues would result in a 4xx error instead.
+              items:
+                $ref: '#/components/schemas/Warning'
+              example:
+                - name: 'outOfStock'
+                  message: 'The following ingredients are out of stock: Spinach'
+                  metadata: { ingredients: [{ id: 'ing_1', title: 'Spinach' }] }
+                - name: 'lowPopularity'
+                  message: 'This recipe is not rated highly by our popularity metrics'
+
+    NewMeal:
+      type: object
+      description: |-
+        Represents a single meal to be added
+        Specifies the recipe and an optional quantity.
+      properties:
+        recipeId:
+          type: string
+          description: The unique identifier of the recipe to base the meal on.
+          example: '6177ed3352d4b68a335bd11c'
+        quantity:
+          type: integer
+          format: int32
+          description: Optional quantity of the meal in grams. If omitted, it is calculated based on your caloric target.
+          example: 450
+          minimum: 280
+          maximum: 650
+      required:
+        - recipeId
+    Ingredient:
+      type: object
+      properties:
+        strId:
+          type: string
+          description: URL-friendly slug identifier (lowercase, hyphenated)
+          example: 'cauliflower'
+        title:
+          type: string
+          description: |
+            Localized display name of the ingredient. 
+            Returns English or French based on `lang` parameter:
+            - `?lang=en` → "Cauliflower"
+            - `?lang=fr` → "Choux-fleurs"
+          example: 'choux-fleurs' # French example
+        genus:
+          type: string
+          description: Scientific/Latin name or primary classification of the ingredient
+          example: 'cauliflower'
+        properties:
+          type: array
+          items:
+            type: string
+          description: Descriptive tags about the ingredient's physical characteristics
+          example: ['bits', 'florets', 'fresh']
+        families:
+          type: array
+          items:
+            type: string
+          description: Regional or cultural classifications
+          example: ['northern-veggies', 'european-produce']
+        groups:
+          type: array
+          items:
+            type: string
+          description: Broad culinary categories
+          example: ['vegetables', 'cruciferous', 'low-carb']
+        image:
+          type: string
+          format: uri
+          description: URL of the ingredient's image
+          example: 'https://d1fy9tcev7dsal.cloudfront.net/uploads/cropped-ingredients/59688715093f555431bec2f3.jpg'
+        outOfStock:
+          type: boolean
+          description: Indicates if the ingredient is temporarily unavailable
+          example: false
+        nutritionalValues:
+          $ref: '#/components/schemas/NutritionalValues'
+    NutritionalValues:
+      type: object
+      description: |
+        Nutritional values. Property keys are localized via `lang` query param (`en` or `fr`).
+        Example: `?lang=en` returns English keys ("Proteins" instead of "Protéines").
+      properties:
+        price:
+          type: number
+          format: float
+          description: 'Localized key: "Price" (en) or "Prix" (fr). Unit: €'
+        energy:
+          type: number
+          format: float
+          description: 'Localized key: "Energy" (en) or "Énergie" (fr). Unit: kcal'
+        ages:
+          type: number
+          format: float
+          description: 'Localized key: "AGEs" (en/fr). Unit: kU'
+        water:
+          type: number
+          format: float
+          description: 'Localized key: "Water" (en) or "Eau" (fr). Unit: g'
+        fiber:
+          type: number
+          format: float
+          description: 'Localized key: "Fibers" (en) or "Fibres" (fr). Unit: g'
+        protein:
+          type: number
+          format: float
+          description: 'Localized key: "Proteins" (en) or "Protéines" (fr). Unit: g'
+        lipid:
+          type: number
+          format: float
+          description: 'Localized key: "Lipids" (en) or "Matières grasses" (fr). Unit: g'
+        saturated-fat:
+          type: number
+          format: float
+          description: 'Localized key: "Saturated fat" (en) or "Acides gras saturés" (fr). Unit: g'
+        monounsaturated-fat:
+          type: number
+          format: float
+          description: 'Localized key: "Monounsaturated fat" (en) or "Acides gras monoinsaturés" (fr). Unit: g'
+        polyunsaturated-fat:
+          type: number
+          format: float
+          description: 'Localized key: "Polyunsaturated fat" (en) or "Acides gras polyinsaturés" (fr). Unit: g'
+        CBD:
+          type: number
+          format: float
+          description: 'Localized key: "CBD" (en/fr). Unit: g'
+        glutamic-acid:
+          type: number
+          format: float
+          description: 'Localized key: "Glutamic acid" (en) or "Acide glutamique" (fr). Unit: g'
+        ash:
+          type: number
+          format: float
+          description: 'Localized key: "Ash" (en) or "Cendres" (fr). Unit: g'
+        potassium:
+          type: number
+          format: float
+          description: 'Localized key: "Potassium" (en/fr). Unit: g'
+        magnesium:
+          type: number
+          format: float
+          description: 'Localized key: "Magnesium" (en/fr). Unit: g'
+        iron:
+          type: number
+          format: float
+          description: 'Localized key: "Iron" (en) or "Fer" (fr). Unit: g'
+        alcohol:
+          type: number
+          format: float
+          description: 'Localized key: "Alcohol" (en) or "Alcool" (fr). Unit: g'
+        sodium:
+          type: number
+          format: float
+          description: 'Localized key: "Sodium" (en/fr). Unit: g'
+        availableCarb:
+          type: number
+          format: float
+          description: 'Localized key: "Carbs" (en) or "Glucides" (fr). Unit: g'
+        carbohydrate:
+          type: number
+          format: float
+          description: 'Localized key: "Carbs" (en) or "Glucides" (fr). Unit: g'
+        sugar:
+          type: number
+          format: float
+          description: 'Localized key: "Sugar" (en) or "Sucre" (fr). Unit: g'
+        fodmap:
+          type: number
+          format: float
+          description: 'Localized key: "FODMAP" (en/fr). Unit: U'
+        sucrose:
+          type: number
+          format: float
+          description: 'Localized key: "Sucrose" (en/fr). Unit: g'
+        glucose:
+          type: number
+          format: float
+          description: 'Localized key: "Glucose" (en/fr). Unit: g'
+        fructose:
+          type: number
+          format: float
+          description: 'Localized key: "Fructose" (en/fr). Unit: g'
+        lactose:
+          type: number
+          format: float
+          description: 'Localized key: "Lactose" (en/fr). Unit: g'
+        maltose:
+          type: number
+          format: float
+          description: 'Localized key: "Maltose" (en/fr). Unit: g'
+        galactose:
+          type: number
+          format: float
+          description: 'Localized key: "Galactose" (en/fr). Unit: g'
+        vitamin-A:
+          type: number
+          format: float
+          description: 'Localized key: "Vitamin A" (en) or "Vitamine A" (fr). Unit: UI'
+        vitamin-C:
+          type: number
+          format: float
+          description: 'Localized key: "Vitamin C" (en) or "Vitamine C" (fr). Unit: g'
+        vitamin-D:
+          type: number
+          format: float
+          description: 'Localized key: "Vitamin D" (en) or "Vitamine D" (fr). Unit: UI'
+        vitamin-B6:
+          type: number
+          format: float
+          description: 'Localized key: "Vitamin B-6" (en) or "Vitamine B-6" (fr). Unit: g'
+        vitamin-B12:
+          type: number
+          format: float
+          description: 'Localized key: "Vitamin B-12" (en) or "Vitamine B-12" (fr). Unit: g'
+        sourness:
+          type: number
+          format: float
+          description: 'Localized key: "Sourness" (en) or "Acidité" (fr). Unit: sourness'
+        veganness:
+          type: number
+          format: float
+          description: 'Localized key: "Veganness" (en) or "Veganité" (fr). Unit: veganness'
+        PUFA_18-2_n-6:
+          type: number
+          format: float
+          description: 'Localized key: "PUFA 18:2 n-6" (en/fr). Unit: g'
+        PUFA_18-3_n-6:
+          type: number
+          format: float
+          description: 'Localized key: "PUFA 18:3 n-6" (en/fr). Unit: g'
+        PUFA_18-4_n-6:
+          type: number
+          format: float
+          description: 'Localized key: "PUFA 18:4 n-6" (en/fr). Unit: g'
+        PUFA_20-4_n-6:
+          type: number
+          format: float
+          description: 'Localized key: "PUFA 20:4 n-6" (en/fr). Unit: g'
+        omega-6:
+          type: number
+          format: float
+          description: 'Localized key: "Omega 6" (en/fr). Unit: g'
+        PUFA_20-5_n-3:
+          type: number
+          format: float
+          description: 'Localized key: "EPA n-3" (en/fr). Unit: g'
+        PUFA_22-5_n-3:
+          type: number
+          format: float
+          description: 'Localized key: "DPA n-3" (en/fr). Unit: g'
+        PUFA_22-6_n-3:
+          type: number
+          format: float
+          description: 'Localized key: "DHA n-3" (en/fr). Unit: g'
+        omega-3:
+          type: number
+          format: float
+          description: 'Localized key: "Omega 3" (en/fr). Unit: g'
+        cholesterol:
+          type: number
+          format: float
+          description: 'Localized key: "Cholesterol" (en/fr). Unit: g'
+        glutenness:
+          type: number
+          format: float
+          description: 'Localized key: "Glutenness" (en/fr). Unit: glutenness'
+      additionalProperties: false # No additional properties allowed
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: query
+      name: api_key
+      description: | # Using multi-line literal style for readability
+        API key for authentication.
+        You can obtain your API key from your account settings page:
+        https://symphony.fr/en/my-account/account/api-keys
+        The key should be sent as the 'api_key' query parameter in your requests.
